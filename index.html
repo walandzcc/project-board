@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>项目进度看板 · 成都思毕睿科技</title>
+    <!-- 引入 Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background: #f0fdf4;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .app {
+            max-width: 650px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 12px 30px rgba(5, 150, 105, 0.1);
+            overflow: hidden;
+            padding: 24px 20px;
+            border: 1px solid #d1fae5;
+        }
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            color: #065f46;
+            margin-bottom: 4px;
+        }
+        .company-title {
+            color: #047857;
+            font-size: 1rem;
+            font-weight: 500;
+            margin-bottom: 16px;
+            border-left: 4px solid #f97316;
+            padding-left: 12px;
+            background: #f0fdf4;
+            border-radius: 0 8px 8px 0;
+        }
+        .sub {
+            color: #4b5563;
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #d1fae5;
+            padding-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .year-selector {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #ecfdf5;
+            padding: 6px 14px;
+            border-radius: 40px;
+            border: 1px solid #a7f3d0;
+        }
+        .year-selector label {
+            color: #065f46;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+        .year-selector select {
+            border: none;
+            background: white;
+            padding: 6px 12px;
+            border-radius: 30px;
+            font-weight: 500;
+            color: #065f46;
+            outline: none;
+            border: 1px solid #6ee7b7;
+            cursor: pointer;
+        }
+        .login-form {
+            margin-top: 20px;
+        }
+        .login-form label {
+            display: block;
+            font-weight: 500;
+            color: #065f46;
+            margin-bottom: 8px;
+        }
+        .login-form input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1px solid #6ee7b7;
+            border-radius: 40px;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.2s;
+            background: #fafcfb;
+            margin-bottom: 16px;
+        }
+        .login-form input:focus {
+            border-color: #f97316;
+            background: white;
+        }
+        .login-btn {
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 14px 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .login-btn:hover {
+            background: #059669;
+        }
+        .error-msg {
+            color: #dc2626;
+            font-size: 0.9rem;
+            margin-top: 12px;
+            text-align: center;
+        }
+        .project-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .project-item {
+            background: #fafcfb;
+            border-radius: 20px;
+            padding: 16px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #d1fae5;
+            transition: 0.2s;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(5, 150, 105, 0.05);
+        }
+        .project-item:hover {
+            background: #ffffff;
+            border-color: #f97316;
+            box-shadow: 0 4px 12px rgba(249, 115, 22, 0.1);
+        }
+        .project-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .project-name {
+            font-weight: 600;
+            color: #065f46;
+            font-size: 1.1rem;
+        }
+        .project-update {
+            font-size: 0.75rem;
+            color: #6b7280;
+        }
+        .project-stage {
+            background: #f97316;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            white-space: nowrap;
+            margin-left: 10px;
+        }
+        .back-btn {
+            background: none;
+            border: none;
+            color: #10b981;
+            font-size: 0.95rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 0;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+        .back-btn:hover {
+            color: #f97316;
+        }
+        .project-title {
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: #065f46;
+            margin-bottom: 16px;
+        }
+        .steps-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .step-card {
+            background: #ffffff;
+            border: 1px solid #d1fae5;
+            border-radius: 20px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .step-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex: 1;
+        }
+        .step-index {
+            width: 32px;
+            height: 32px;
+            background: #ecfdf5;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            color: #065f46;
+            font-size: 0.9rem;
+            border: 1px solid #6ee7b7;
+        }
+        .step-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+        .step-name {
+            font-weight: 600;
+            color: #065f46;
+            font-size: 1rem;
+        }
+        .step-owner {
+            font-size: 0.85rem;
+            color: #4b5563;
+            margin-top: 2px;
+        }
+        .step-status {
+            color: #10b981;
+            font-weight: 500;
+            font-size: 0.85rem;
+            background: #d1fae5;
+            padding: 4px 12px;
+            border-radius: 40px;
+        }
+        .step-status.awaiting {
+            background: #ffedd5;
+            color: #c2410c;
+        }
+        .footer {
+            font-size: 0.75rem;
+            color: #6b7280;
+            text-align: center;
+            margin-top: 24px;
+            padding-top: 12px;
+            border-top: 1px dashed #d1fae5;
+        }
+        hr {
+            border: none;
+            border-top: 1px solid #d1fae5;
+            margin: 16px 0;
+        }
+        .logout {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .logout-btn {
+            background: none;
+            border: none;
+            color: #6b7280;
+            font-size: 0.85rem;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        .logout-btn:hover {
+            color: #f97316;
+        }
+        .role-badge {
+            font-size: 0.75rem;
+            background: #ecfdf5;
+            padding: 4px 10px;
+            border-radius: 40px;
+            color: #065f46;
+            border: 1px solid #6ee7b7;
+        }
+        .admin-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .admin-btn {
+            background: #ecfdf5;
+            border: 1px solid #6ee7b7;
+            border-radius: 40px;
+            padding: 8px 18px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: #065f46;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .admin-btn:hover {
+            background: #d1fae5;
+            border-color: #f97316;
+        }
+        .admin-btn.primary {
+            background: #10b981;
+            border-color: #10b981;
+            color: white;
+        }
+        .admin-btn.primary:hover {
+            background: #059669;
+        }
+        .admin-btn.danger {
+            background: #ffedd5;
+            border-color: #fed7aa;
+            color: #9a3412;
+        }
+        .admin-btn.danger:hover {
+            background: #fed7aa;
+        }
+        .edit-input {
+            width: 100%;
+            padding: 8px 14px;
+            border: 1px solid #6ee7b7;
+            border-radius: 30px;
+            font-size: 0.9rem;
+        }
+        .inline-edit {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+        .save-btn, .cancel-btn {
+            background: none;
+            border: none;
+            padding: 5px 14px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .save-btn {
+            background: #10b981;
+            color: white;
+        }
+        .cancel-btn {
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .project-manage-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #fafcfb;
+            border-radius: 16px;
+            padding: 12px 18px;
+            margin-bottom: 8px;
+            border: 1px solid #d1fae5;
+        }
+        .project-manage-name {
+            font-weight: 500;
+            cursor: pointer;
+            flex: 1;
+            color: #065f46;
+        }
+        .project-manage-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .icon-btn {
+            background: none;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 4px;
+            color: #6b7280;
+        }
+        .icon-btn:hover {
+            color: #f97316;
+        }
+        .add-project {
+            margin-top: 20px;
+            display: flex;
+            gap: 8px;
+        }
+        .add-project input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #6ee7b7;
+            border-radius: 40px;
+        }
+        .update-time {
+            font-size: 0.7rem;
+            color: #9ca3af;
+            margin-top: 2px;
+        }
+        .user-list {
+            margin-top: 20px;
+        }
+        .user-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #fafcfb;
+            border-radius: 16px;
+            padding: 12px 18px;
+            margin-bottom: 8px;
+            border: 1px solid #d1fae5;
+        }
+        .user-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .user-name {
+            font-weight: 600;
+            color: #065f46;
+        }
+        .user-role {
+            font-size: 0.8rem;
+            color: #6b7280;
+        }
+        .user-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .role-select {
+            padding: 4px 8px;
+            border-radius: 20px;
+            border: 1px solid #6ee7b7;
+            background: white;
+            color: #065f46;
+        }
+        .add-user {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #f0fdf4;
+            padding: 16px;
+            border-radius: 20px;
+        }
+        .add-user input, .add-user select {
+            padding: 12px 16px;
+            border: 1px solid #6ee7b7;
+            border-radius: 40px;
+            width: 100%;
+        }
+        .add-user button {
+            align-self: flex-start;
+        }
+    </style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+    // ==================== 你的 Firebase 配置 ====================
+    // 请将下面配置替换成你自己的（从 Firebase 控制台获取）
+    const firebaseConfig = {
+  apiKey: "AIzaSyAi_U6zaCByV2g6aJyojsa_U7mMqJBE6q0",
+  apiKey：“AIzaSyAi_U6zaCByV2g6aJyojsa_U7mMqJBE6q0”，
+  authDomain: "sprit-board.firebaseapp.com",
+  authDomain：“sprit-board.firebaseapp.com”，
+  databaseURL: "https://sprit-board-default-rtdb.asia-southeast1.firebasedatabase.app",
+  数据库 URL：“https://sprit-board-default-rtdb.asia-southeast1.firebasedatabase.app”，
+  projectId: "sprit-board",
+  projectId：“ 灵板”，
+  storageBucket: "sprit-board.firebasestorage.app",
+  storageBucket：“sprit-board.firebasestorage.app”，
+  messagingSenderId: "655082683340",
+  messageagingSenderId：“655082683340”，
+  appId: "1:655082683340:web:36b0aa65f3bd7da46a7b69"
+  appId： “1：655082683340：web：36b0aa65f3bd7da46a7b69”
+};
+
+    // ===========================================================
+
+    // 初始化 Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // ---------- 全局变量 ----------
+    const COMPANY_NAME = "成都思毕睿科技有限公司";
+
+    // ---------- 用户认证相关（仍用本地存储，但用户数据来自 Firebase）----------
+    // 当前登录用户信息
+    let isLoggedIn = localStorage.getItem('project_viewer_logged') === 'true';
+    let currentUser = localStorage.getItem('project_viewer_username') || null;
+    let role = localStorage.getItem('project_viewer_role') || 'viewer';
+
+    // ---------- 状态变量 ----------
+    let currentYear = new Date().getFullYear().toString();
+    let currentProjectId = null;
+    let currentView = 'list'; // 'list', 'detail', 'manage', 'userManage'
+    let editingDetail = false;
+
+    // ---------- Firebase 数据引用 ----------
+    const usersRef = db.ref('users');
+    const projectsRef = db.ref('projects'); // 数据结构：{ "2025": [项目...], "2026": [...] }
+
+    // ---------- 辅助函数：本地时间 ----------
+    function getLocalTimeString() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day} ${hours}:${minutes}`;
+    }
+
+    // 计算当前阶段
+    function getCurrentStage(project) {
+        for (let i = 0; i < project.steps.length; i++) {
+            if (project.steps[i].owner === '待定') {
+                if (i === 0) return '⏳ 未开始';
+                return project.steps[i-1].name;
+            }
+        }
+        return '✅ 已完成';
+    }
+
+    // ---------- 渲染入口 ----------
+    const app = document.getElementById('app');
+
+    function render() {
+        if (!isLoggedIn) {
+            renderLogin();
+        } else {
+            if (currentView === 'list') {
+                renderProjectList();
+            } else if (currentView === 'detail') {
+                // 从 Firebase 获取最新项目数据
+                projectsRef.child(currentYear).once('value', snapshot => {
+                    const projects = snapshot.val() || [];
+                    const project = projects.find(p => p.id === currentProjectId);
+                    if (project) {
+                        renderProjectDetail(project);
+                    } else {
+                        currentView = 'list';
+                        render();
+                    }
+                });
+            } else if (currentView === 'manage') {
+                renderManageProjects();
+            } else if (currentView === 'userManage') {
+                renderUserManage();
+            }
+        }
+    }
+
+    // ---------- 登录界面 ----------
+    function renderLogin() {
+        app.innerHTML = `
+            <h1>🔐 项目进度看板</h1>
+            <div class="company-title">${COMPANY_NAME}</div>
+            <div class="sub">请输入用户名和密码</div>
+            <div class="login-form">
+                <label for="username">用户名</label>
+                <input type="text" id="username" placeholder="用户名" autofocus>
+                <label for="password">密码</label>
+                <input type="password" id="password" placeholder="密码">
+                <button class="login-btn" id="loginBtn">登录</button>
+                <div class="error-msg" id="loginError"></div>
+            </div>
+            <div class="footer">内部使用 · 请联系管理员</div>
+        `;
+        document.getElementById('loginBtn').addEventListener('click', () => {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            // 从 Firebase 读取用户数据验证
+            usersRef.once('value', snapshot => {
+                const users = snapshot.val() || [];
+                const user = users.find(u => u.username === username && u.password === password);
+                if (user) {
+                    isLoggedIn = true;
+                    currentUser = username;
+                    role = user.role;
+                    localStorage.setItem('project_viewer_logged', 'true');
+                    localStorage.setItem('project_viewer_username', username);
+                    localStorage.setItem('project_viewer_role', role);
+                    currentView = 'list';
+                    render();
+                } else {
+                    document.getElementById('loginError').innerText = '用户名或密码错误';
+                }
+            });
+        });
+        document.getElementById('password').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') document.getElementById('loginBtn').click();
+        });
+    }
+
+    // ---------- 项目列表 ----------
+    function renderProjectList() {
+        // 监听 Firebase 数据变化，实时更新
+        projectsRef.child(currentYear).on('value', snapshot => {
+            const projects = snapshot.val() || [];
+
+            const yearsRef = projectsRef.once('value').then(ySnapshot => {
+                const allYearsData = ySnapshot.val() || {};
+                const years = Object.keys(allYearsData).sort().reverse();
+                if (!years.includes(currentYear)) years.push(currentYear);
+                years.sort((a,b) => b - a);
+
+                let html = `
+                    <div class="logout">
+                        <span class="role-badge">${role === 'admin' ? '管理员' : '普通用户'} (${currentUser})</span>
+                        <button class="logout-btn" id="logoutBtn">退出登录</button>
+                    </div>
+                    <h1>📋 项目总览</h1>
+                    <div class="company-title">${COMPANY_NAME}</div>
+                    <div class="sub">
+                        <span>${projects.length} 个在建项目</span>
+                        <div class="year-selector">
+                            <label>年份：</label>
+                            <select id="yearSelect">
+                                ${years.map(y => `<option value="${y}" ${y === currentYear ? 'selected' : ''}>${y}年</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                `;
+                if (role === 'admin') {
+                    html += `
+                        <div class="admin-actions">
+                            <button class="admin-btn primary" id="manageProjectsBtn">📁 管理项目</button>
+                            <button class="admin-btn primary" id="manageUsersBtn">👥 用户管理</button>
+                        </div>
+                    `;
+                }
+                html += `<div class="project-list">`;
+                if (projects.length === 0) {
+                    html += `<div style="text-align:center; color:#9ca3af; padding:30px;">暂无项目，请管理员添加</div>`;
+                } else {
+                    projects.forEach(p => {
+                        const stage = getCurrentStage(p);
+                        html += `
+                            <div class="project-item" onclick="selectProject(${p.id})">
+                                <div class="project-info">
+                                    <span class="project-name">${p.name}</span>
+                                    <span class="project-update">🕒 更新: ${p.lastUpdate || '未知'}</span>
+                                </div>
+                                <span class="project-stage">${stage}</span>
+                            </div>
+                        `;
+                    });
+                }
+                html += `</div><div class="footer">数据实时保存 · 切换年份自动加载</div>`;
+                app.innerHTML = html;
+
+                document.getElementById('yearSelect').addEventListener('change', (e) => {
+                    currentYear = e.target.value;
+                    // 重新监听新年份
+                    projectsRef.child(currentYear).off(); // 移除旧监听
+                    currentView = 'list';
+                    render();
+                });
+
+                if (role === 'admin') {
+                    document.getElementById('manageProjectsBtn').addEventListener('click', () => {
+                        projectsRef.child(currentYear).off();
+                        currentView = 'manage';
+                        render();
+                    });
+                    document.getElementById('manageUsersBtn').addEventListener('click', () => {
+                        projectsRef.child(currentYear).off();
+                        currentView = 'userManage';
+                        render();
+                    });
+                }
+                document.getElementById('logoutBtn')?.addEventListener('click', logout);
+            });
+        });
+    }
+
+    // ---------- 项目详情 ----------
+    function renderProjectDetail(project) {
+        // 监听当前项目变化（可选，但为了实时同步，可以监听整个年份或单个项目）
+        // 简单起见，在编辑保存时手动刷新，或者你也可以添加实时监听
+        // 这里只做一次性渲染，保存后重新渲染即可
+        let stepsHtml = '';
+        project.steps.forEach((step, idx) => {
+            const statusText = step.owner !== '待定' ? '进行中' : '待指派';
+            const statusClass = step.owner !== '待定' ? 'step-status' : 'step-status awaiting';
+            stepsHtml += `
+                <div class="step-card" id="step-${idx}">
+                    <div class="step-left">
+                        <div class="step-index">${idx+1}</div>
+                        <div class="step-info">
+                            <div class="step-name">${step.name}</div>
+                            ${!editingDetail ? `<div class="step-owner">负责人：${step.owner}</div>` : ''}
+                            ${editingDetail ? `
+                                <div class="inline-edit">
+                                    <input type="text" class="edit-input" id="edit-owner-${idx}" value="${step.owner}" placeholder="负责人姓名">
+                                    <button class="save-btn" data-idx="${idx}">保存</button>
+                                    ${idx === 0 ? `<button class="cancel-btn" id="cancelEditBtn">取消</button>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                    ${!editingDetail ? `<span class="${statusClass}">${statusText}</span>` : ''}
+                </div>
+            `;
+        });
+
+        let html = `
+            <div class="logout">
+                <span class="role-badge">${role === 'admin' ? '管理员' : '普通用户'} (${currentUser})</span>
+                <button class="logout-btn" id="logoutBtn">退出登录</button>
+            </div>
+            <button class="back-btn" onclick="goBackToList()">← 返回项目列表</button>
+            <div class="project-title">${project.name}</div>
+            <div class="update-time" style="margin-bottom:10px;">最后更新：${project.lastUpdate || '未知'}</div>
+        `;
+        if (role === 'admin' && !editingDetail) {
+            html += `<div class="admin-actions"><button class="admin-btn primary" id="editStepsBtn">✏️ 编辑负责人</button></div>`;
+        }
+        if (role === 'admin' && editingDetail) {
+            html += `<div class="admin-actions"><button class="admin-btn" id="saveAllStepsBtn">💾 保存所有修改</button></div>`;
+        }
+        html += `<div class="steps-grid">${stepsHtml}</div><hr><div class="footer">管理员可编辑负责人</div>`;
+        app.innerHTML = html;
+
+        if (role === 'admin' && !editingDetail) {
+            document.getElementById('editStepsBtn')?.addEventListener('click', () => {
+                editingDetail = true;
+                renderProjectDetail(project);
+            });
+        }
+        if (role === 'admin' && editingDetail) {
+            document.querySelectorAll('.save-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = e.target.dataset.idx;
+                    const newOwner = document.getElementById(`edit-owner-${idx}`).value.trim();
+                    if (newOwner) {
+                        project.steps[idx].owner = newOwner;
+                        project.lastUpdate = getLocalTimeString();
+                        // 保存到 Firebase
+                        projectsRef.child(currentYear).once('value', snapshot => {
+                            let projects = snapshot.val() || [];
+                            const index = projects.findIndex(p => p.id === project.id);
+                            if (index !== -1) {
+                                projects[index] = project;
+                                projectsRef.child(currentYear).set(projects).then(() => {
+                                    alert('已保存');
+                                    editingDetail = false;
+                                    renderProjectDetail(project);
+                                });
+                            }
+                        });
+                    }
+                });
+            });
+            document.getElementById('saveAllStepsBtn')?.addEventListener('click', () => {
+                project.steps.forEach((step, idx) => {
+                    const input = document.getElementById(`edit-owner-${idx}`);
+                    if (input) {
+                        const val = input.value.trim();
+                        if (val) step.owner = val;
+                    }
+                });
+                project.lastUpdate = getLocalTimeString();
+                projectsRef.child(currentYear).once('value', snapshot => {
+                    let projects = snapshot.val() || [];
+                    const index = projects.findIndex(p => p.id === project.id);
+                    if (index !== -1) {
+                        projects[index] = project;
+                        projectsRef.child(currentYear).set(projects).then(() => {
+                            alert('所有修改已保存');
+                            editingDetail = false;
+                            renderProjectDetail(project);
+                        });
+                    }
+                });
+            });
+            document.getElementById('cancelEditBtn')?.addEventListener('click', () => {
+                editingDetail = false;
+                renderProjectDetail(project);
+            });
+        }
+        document.getElementById('logoutBtn')?.addEventListener('click', logout);
+    }
+
+    // ---------- 项目管理视图 ----------
+    function renderManageProjects() {
+        projectsRef.child(currentYear).once('value', snapshot => {
+            const projects = snapshot.val() || [];
+            let itemsHtml = '';
+            projects.forEach(p => {
+                itemsHtml += `
+                    <div class="project-manage-item">
+                        <span class="project-manage-name" onclick="viewProject(${p.id})">${p.name}</span>
+                        <div class="project-manage-actions">
+                            <button class="icon-btn" onclick="editProjectName(${p.id})" title="编辑名称">✏️</button>
+                            <button class="icon-btn" onclick="deleteProject(${p.id})" title="删除项目">🗑️</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            let html = `
+                <div class="logout">
+                    <span class="role-badge">管理员 (${currentUser})</span>
+                    <button class="logout-btn" id="logoutBtn">退出登录</button>
+                </div>
+                <button class="back-btn" onclick="goBackToList()">← 返回项目列表</button>
+                <h1>📁 项目管理 · ${currentYear}年</h1>
+                <div class="sub">修改项目名称、删除或新增项目</div>
+                <div id="projectManageList">
+                    ${itemsHtml || '<p style="color:#9ca3af; text-align:center;">暂无项目，请新增</p>'}
+                </div>
+                <div class="add-project">
+                    <input type="text" id="newProjectName" placeholder="新项目名称">
+                    <button class="admin-btn primary" id="addProjectBtn">新增项目</button>
+                </div>
+                <hr>
+                <div class="footer">点击项目名称可查看详情并编辑负责人</div>
+            `;
+            app.innerHTML = html;
+
+            document.getElementById('addProjectBtn').addEventListener('click', () => {
+                const name = document.getElementById('newProjectName').value.trim();
+                if (name) {
+                    const newProject = {
+                        id: Date.now(), // 简单唯一ID
+                        name: name,
+                        lastUpdate: getLocalTimeString(),
+                        steps: [
+                            { name: '资料上传', owner: '待定' },
+                            { name: '盘箱图', owner: '待定' },
+                            { name: '现场指导接线', owner: '待定' },
+                            { name: '调试中', owner: '待定' },
+                            { name: '项目完成', owner: '待定' }
+                        ]
+                    };
+                    projectsRef.child(currentYear).once('value', snapshot => {
+                        let projects = snapshot.val() || [];
+                        projects.push(newProject);
+                        projectsRef.child(currentYear).set(projects).then(() => {
+                            renderManageProjects();
+                        });
+                    });
+                }
+            });
+            document.getElementById('logoutBtn')?.addEventListener('click', logout);
+        });
+    }
+
+    // ---------- 用户管理视图 ----------
+    function renderUserManage() {
+        usersRef.once('value', snapshot => {
+            const users = snapshot.val() || [];
+
+            let userItems = '';
+            users.forEach((u, index) => {
+                userItems += `
+                    <div class="user-item">
+                        <div class="user-info">
+                            <span class="user-name">${u.username}</span>
+                            <span class="user-role">当前角色：${u.role === 'admin' ? '管理员' : '普通用户'}</span>
+                        </div>
+                        <div class="user-actions">
+                            <select class="role-select" data-username="${u.username}">
+                                <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>普通用户</option>
+                                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>管理员</option>
+                            </select>
+                            <button class="icon-btn" onclick="deleteUser('${u.username}')" title="删除用户" ${users.length === 1 && u.role === 'admin' ? 'disabled style="opacity:0.5;"' : ''}>🗑️</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            let html = `
+                <div class="logout">
+                    <span class="role-badge">管理员 (${currentUser})</span>
+                    <button class="logout-btn" id="logoutBtn">退出登录</button>
+                </div>
+                <button class="back-btn" onclick="goBackToList()">← 返回项目列表</button>
+                <h1>👥 用户管理</h1>
+                <div class="sub">新增、删除、修改用户权限</div>
+                <div class="user-list">
+                    ${userItems}
+                </div>
+                <div class="add-user">
+                    <h3 style="color:#065f46;">新增用户</h3>
+                    <input type="text" id="newUsername" placeholder="用户名">
+                    <input type="password" id="newPassword" placeholder="密码">
+                    <select id="newRole">
+                        <option value="viewer">普通用户</option>
+                        <option value="admin">管理员</option>
+                    </select>
+                    <button class="admin-btn primary" id="addUserBtn">添加用户</button>
+                </div>
+                <hr>
+                <div class="footer">不能删除最后一个管理员</div>
+            `;
+            app.innerHTML = html;
+
+            // 角色修改事件
+            document.querySelectorAll('.role-select').forEach(select => {
+                select.addEventListener('change', (e) => {
+                    const username = e.target.dataset.username;
+                    const newRole = e.target.value;
+                    usersRef.once('value', snapshot => {
+                        let users = snapshot.val() || [];
+                        const user = users.find(u => u.username === username);
+                        if (user) {
+                            user.role = newRole;
+                            usersRef.set(users).then(() => {
+                                alert('用户权限已更新');
+                                renderUserManage();
+                            });
+                        }
+                    });
+                });
+            });
+
+            document.getElementById('addUserBtn').addEventListener('click', () => {
+                const newUsername = document.getElementById('newUsername').value.trim();
+                const newPassword = document.getElementById('newPassword').value;
+                const newRole = document.getElementById('newRole').value;
+                if (!newUsername || !newPassword) {
+                    alert('用户名和密码不能为空');
+                    return;
+                }
+                usersRef.once('value', snapshot => {
+                    let users = snapshot.val() || [];
+                    if (users.find(u => u.username === newUsername)) {
+                        alert('用户名已存在');
+                        return;
+                    }
+                    users.push({ username: newUsername, password: newPassword, role: newRole });
+                    usersRef.set(users).then(() => {
+                        alert('用户添加成功');
+                        renderUserManage();
+                    });
+                });
+            });
+
+            document.getElementById('logoutBtn')?.addEventListener('click', logout);
+        });
+    }
+
+    // 全局函数
+    window.selectProject = function(id) {
+        currentProjectId = id;
+        currentView = 'detail';
+        editingDetail = false;
+        render();
+    };
+    window.viewProject = function(id) {
+        currentProjectId = id;
+        currentView = 'detail';
+        editingDetail = false;
+        render();
+    };
+    window.goBackToList = function() {
+        projectsRef.child(currentYear).off(); // 移除监听
+        currentView = 'list';
+        editingDetail = false;
+        render();
+    };
+    window.editProjectName = function(id) {
+        projectsRef.child(currentYear).once('value', snapshot => {
+            let projects = snapshot.val() || [];
+            const project = projects.find(p => p.id === id);
+            if (!project) return;
+            const newName = prompt('输入新的项目名称', project.name);
+            if (newName && newName.trim()) {
+                project.name = newName.trim();
+                project.lastUpdate = getLocalTimeString();
+                projectsRef.child(currentYear).set(projects).then(() => {
+                    renderManageProjects();
+                });
+            }
+        });
+    };
+    window.deleteProject = function(id) {
+        if (confirm('确定要删除该项目吗？')) {
+            projectsRef.child(currentYear).once('value', snapshot => {
+                let projects = snapshot.val() || [];
+                projects = projects.filter(p => p.id !== id);
+                projectsRef.child(currentYear).set(projects).then(() => {
+                    renderManageProjects();
+                });
+            });
+        }
+    };
+    window.deleteUser = function(username) {
+        usersRef.once('value', snapshot => {
+            let users = snapshot.val() || [];
+            const userToDelete = users.find(u => u.username === username);
+            if (!userToDelete) return;
+            if (userToDelete.role === 'admin' && users.filter(u => u.role === 'admin').length === 1) {
+                alert('不能删除最后一个管理员');
+                return;
+            }
+            if (username === currentUser) {
+                alert('不能删除当前登录的用户');
+                return;
+            }
+            if (confirm(`确定删除用户 ${username} 吗？`)) {
+                const newUsers = users.filter(u => u.username !== username);
+                usersRef.set(newUsers).then(() => {
+                    renderUserManage();
+                });
+            }
+        });
+    };
+
+    function logout() {
+        isLoggedIn = false;
+        currentUser = null;
+        role = 'viewer';
+        localStorage.removeItem('project_viewer_logged');
+        localStorage.removeItem('project_viewer_username');
+        localStorage.removeItem('project_viewer_role');
+        projectsRef.child(currentYear).off();
+        currentView = 'list';
+        editingDetail = false;
+        render();
+    }
+
+    // 初始化默认数据（如果 Firebase 中还没有数据）
+    function initializeDefaultData() {
+        // 检查用户表
+        usersRef.once('value', snapshot => {
+            if (!snapshot.exists()) {
+                // 插入默认用户
+                usersRef.set([
+                    { username: 'admin', password: 'admin123', role: 'admin' },
+                    { username: 'viewer', password: 'view123', role: 'viewer' }
+                ]);
+            }
+        });
+        // 检查项目表
+        projectsRef.once('value', snapshot => {
+            if (!snapshot.exists()) {
+                const defaultYearData = {
+                    "2025": [
+                        {
+                            id: 1,
+                            name: '阳光小区配电改造',
+                            lastUpdate: getLocalTimeString(),
+                            steps: [
+                                { name: '资料上传', owner: '张三' },
+                                { name: '盘箱图', owner: '李四' },
+                                { name: '现场指导接线', owner: '王五' },
+                                { name: '调试中', owner: '赵六' },
+                                { name: '项目完成', owner: '钱七' }
+                            ]
+                        },
+                        {
+                            id: 2,
+                            name: '工业园区电缆敷设',
+                            lastUpdate: getLocalTimeString(),
+                            steps: [
+                                { name: '资料上传', owner: '李四' },
+                                { name: '盘箱图', owner: '王五' },
+                                { name: '现场指导接线', owner: '赵六' },
+                                { name: '调试中', owner: '张三' },
+                                { name: '项目完成', owner: '待定' }
+                            ]
+                        }
+                    ],
+                    "2026": [
+                        {
+                            id: 1,
+                            name: '未来科技城项目',
+                            lastUpdate: getLocalTimeString(),
+                            steps: [
+                                { name: '资料上传', owner: '赵六' },
+                                { name: '盘箱图', owner: '待定' },
+                                { name: '现场指导接线', owner: '待定' },
+                                { name: '调试中', owner: '待定' },
+                                { name: '项目完成', owner: '待定' }
+                            ]
+                        }
+                    ]
+                };
+                projectsRef.set(defaultYearData);
+            }
+        });
+    }
+
+    // 初始化数据
+    initializeDefaultData();
+
+    // 启动渲染
+    render();
+</script>
+</body>
+</html>
