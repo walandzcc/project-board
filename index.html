@@ -8,6 +8,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
     <style>
+        /* 样式与之前一致，已完整保留 */
         * {
             margin: 0;
             padding: 0;
@@ -469,52 +470,64 @@
     </style>
 </head>
 <body>
-<div class="app" id="app"></div>
+<div class="app" id="app">
+    <div style="text-align:center; padding:40px;">加载中...</div>
+</div>
 
 <script>
-    // ==================== 你的 Firebase 配置 ====================
-    // 请将下面配置替换成你自己的（从 Firebase 控制台获取）
+    // ==================== 全局错误捕获，避免白屏 ====================
+    window.addEventListener('error', function (e) {
+        console.error('捕获到错误：', e.error || e.message);
+        document.getElementById('app').innerHTML = `
+            <div style="background:#fee2e2; border:1px solid #fecaca; color:#b91c1c; padding:20px; border-radius:16px; margin:20px 0;">
+                <h3>⚠️ 出错了</h3>
+                <p>${e.error ? e.error.message : e.message}</p>
+                <p style="font-size:0.8rem; margin-top:10px;">请检查控制台(F12)查看更多信息。</p>
+            </div>
+        `;
+    });
+
+    // ==================== 你的 Firebase 配置（已修正）====================
     const firebaseConfig = {
-  apiKey: "AIzaSyAi_U6zaCByV2g6aJyojsa_U7mMqJBE6q0",
-  apiKey：“AIzaSyAi_U6zaCByV2g6aJyojsa_U7mMqJBE6q0”，
-  authDomain: "sprit-board.firebaseapp.com",
-  authDomain：“sprit-board.firebaseapp.com”，
-  databaseURL: "https://sprit-board-default-rtdb.asia-southeast1.firebasedatabase.app",
-  数据库 URL：“https://sprit-board-default-rtdb.asia-southeast1.firebasedatabase.app”，
-  projectId: "sprit-board",
-  projectId：“ 灵板”，
-  storageBucket: "sprit-board.firebasestorage.app",
-  storageBucket：“sprit-board.firebasestorage.app”，
-  messagingSenderId: "655082683340",
-  messageagingSenderId：“655082683340”，
-  appId: "1:655082683340:web:36b0aa65f3bd7da46a7b69"
-  appId： “1：655082683340：web：36b0aa65f3bd7da46a7b69”
-};
+        apiKey: "AIzaSyAi_U6zaCByV2g6aJyojsa_U7mMqJBE6q0",
+        authDomain: "sprit-board.firebaseapp.com",
+        databaseURL: "https://sprit-board-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "sprit-board",
+        storageBucket: "sprit-board.firebasestorage.app",
+        messagingSenderId: "655082683340",
+        appId: "1:655082683340:web:36b0aa65f3bd7da46a7b69"
+    };
 
-    // ===========================================================
-
-    // 初始化 Firebase
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
+    // ==================== 初始化 Firebase ====================
+    let db;
+    try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database();
+        console.log('Firebase 初始化成功');
+    } catch (e) {
+        console.error('Firebase 初始化失败：', e);
+        document.getElementById('app').innerHTML = `
+            <div style="background:#fee2e2; border:1px solid #fecaca; color:#b91c1c; padding:20px; border-radius:16px; margin:20px 0;">
+                <h3>❌ Firebase 初始化失败</h3>
+                <p>${e.message}</p>
+                <p>请检查你的网络是否能够访问 Firebase，以及配置是否正确。</p>
+            </div>
+        `;
+        throw e; // 终止后续执行
+    }
 
     // ---------- 全局变量 ----------
     const COMPANY_NAME = "成都思毕睿科技有限公司";
-
-    // ---------- 用户认证相关（仍用本地存储，但用户数据来自 Firebase）----------
-    // 当前登录用户信息
     let isLoggedIn = localStorage.getItem('project_viewer_logged') === 'true';
     let currentUser = localStorage.getItem('project_viewer_username') || null;
     let role = localStorage.getItem('project_viewer_role') || 'viewer';
-
-    // ---------- 状态变量 ----------
     let currentYear = new Date().getFullYear().toString();
     let currentProjectId = null;
     let currentView = 'list'; // 'list', 'detail', 'manage', 'userManage'
     let editingDetail = false;
 
-    // ---------- Firebase 数据引用 ----------
     const usersRef = db.ref('users');
-    const projectsRef = db.ref('projects'); // 数据结构：{ "2025": [项目...], "2026": [...] }
+    const projectsRef = db.ref('projects');
 
     // ---------- 辅助函数：本地时间 ----------
     function getLocalTimeString() {
@@ -548,8 +561,7 @@
             if (currentView === 'list') {
                 renderProjectList();
             } else if (currentView === 'detail') {
-                // 从 Firebase 获取最新项目数据
-                projectsRef.child(currentYear).once('value', snapshot => {
+                projectsRef.child(currentYear).once('value').then(snapshot => {
                     const projects = snapshot.val() || [];
                     const project = projects.find(p => p.id === currentProjectId);
                     if (project) {
@@ -558,6 +570,8 @@
                         currentView = 'list';
                         render();
                     }
+                }).catch(err => {
+                    app.innerHTML = `<div class="error-box">加载项目详情失败：${err.message}</div>`;
                 });
             } else if (currentView === 'manage') {
                 renderManageProjects();
@@ -586,8 +600,7 @@
         document.getElementById('loginBtn').addEventListener('click', () => {
             const username = document.getElementById('username').value.trim();
             const password = document.getElementById('password').value;
-            // 从 Firebase 读取用户数据验证
-            usersRef.once('value', snapshot => {
+            usersRef.once('value').then(snapshot => {
                 const users = snapshot.val() || [];
                 const user = users.find(u => u.username === username && u.password === password);
                 if (user) {
@@ -602,6 +615,8 @@
                 } else {
                     document.getElementById('loginError').innerText = '用户名或密码错误';
                 }
+            }).catch(err => {
+                document.getElementById('loginError').innerText = '登录失败：' + err.message;
             });
         });
         document.getElementById('password').addEventListener('keypress', (e) => {
@@ -611,12 +626,15 @@
 
     // ---------- 项目列表 ----------
     function renderProjectList() {
-        // 监听 Firebase 数据变化，实时更新
-        projectsRef.child(currentYear).on('value', snapshot => {
+        // 先显示加载中
+        app.innerHTML = `<div style="text-align:center; padding:40px;">加载项目列表...</div>`;
+
+        const yearRef = projectsRef.child(currentYear);
+        yearRef.on('value', snapshot => {
             const projects = snapshot.val() || [];
 
-            const yearsRef = projectsRef.once('value').then(ySnapshot => {
-                const allYearsData = ySnapshot.val() || {};
+            projectsRef.once('value').then(allYearsSnapshot => {
+                const allYearsData = allYearsSnapshot.val() || {};
                 const years = Object.keys(allYearsData).sort().reverse();
                 if (!years.includes(currentYear)) years.push(currentYear);
                 years.sort((a,b) => b - a);
@@ -667,35 +685,35 @@
                 app.innerHTML = html;
 
                 document.getElementById('yearSelect').addEventListener('change', (e) => {
+                    yearRef.off(); // 移除旧监听
                     currentYear = e.target.value;
-                    // 重新监听新年份
-                    projectsRef.child(currentYear).off(); // 移除旧监听
                     currentView = 'list';
                     render();
                 });
 
                 if (role === 'admin') {
                     document.getElementById('manageProjectsBtn').addEventListener('click', () => {
-                        projectsRef.child(currentYear).off();
+                        yearRef.off();
                         currentView = 'manage';
                         render();
                     });
                     document.getElementById('manageUsersBtn').addEventListener('click', () => {
-                        projectsRef.child(currentYear).off();
+                        yearRef.off();
                         currentView = 'userManage';
                         render();
                     });
                 }
                 document.getElementById('logoutBtn')?.addEventListener('click', logout);
+            }).catch(err => {
+                app.innerHTML = `<div style="background:#fee2e2; padding:20px; border-radius:16px;">加载年份数据失败：${err.message}</div>`;
             });
+        }, err => {
+            app.innerHTML = `<div style="background:#fee2e2; padding:20px; border-radius:16px;">监听项目数据失败：${err.message}</div>`;
         });
     }
 
     // ---------- 项目详情 ----------
     function renderProjectDetail(project) {
-        // 监听当前项目变化（可选，但为了实时同步，可以监听整个年份或单个项目）
-        // 简单起见，在编辑保存时手动刷新，或者你也可以添加实时监听
-        // 这里只做一次性渲染，保存后重新渲染即可
         let stepsHtml = '';
         project.steps.forEach((step, idx) => {
             const statusText = step.owner !== '待定' ? '进行中' : '待指派';
@@ -753,18 +771,19 @@
                     if (newOwner) {
                         project.steps[idx].owner = newOwner;
                         project.lastUpdate = getLocalTimeString();
-                        // 保存到 Firebase
-                        projectsRef.child(currentYear).once('value', snapshot => {
+                        projectsRef.child(currentYear).once('value').then(snapshot => {
                             let projects = snapshot.val() || [];
                             const index = projects.findIndex(p => p.id === project.id);
                             if (index !== -1) {
                                 projects[index] = project;
-                                projectsRef.child(currentYear).set(projects).then(() => {
-                                    alert('已保存');
-                                    editingDetail = false;
-                                    renderProjectDetail(project);
-                                });
+                                return projectsRef.child(currentYear).set(projects);
                             }
+                        }).then(() => {
+                            alert('已保存');
+                            editingDetail = false;
+                            renderProjectDetail(project);
+                        }).catch(err => {
+                            alert('保存失败：' + err.message);
                         });
                     }
                 });
@@ -778,17 +797,19 @@
                     }
                 });
                 project.lastUpdate = getLocalTimeString();
-                projectsRef.child(currentYear).once('value', snapshot => {
+                projectsRef.child(currentYear).once('value').then(snapshot => {
                     let projects = snapshot.val() || [];
                     const index = projects.findIndex(p => p.id === project.id);
                     if (index !== -1) {
                         projects[index] = project;
-                        projectsRef.child(currentYear).set(projects).then(() => {
-                            alert('所有修改已保存');
-                            editingDetail = false;
-                            renderProjectDetail(project);
-                        });
+                        return projectsRef.child(currentYear).set(projects);
                     }
+                }).then(() => {
+                    alert('所有修改已保存');
+                    editingDetail = false;
+                    renderProjectDetail(project);
+                }).catch(err => {
+                    alert('保存失败：' + err.message);
                 });
             });
             document.getElementById('cancelEditBtn')?.addEventListener('click', () => {
@@ -801,7 +822,7 @@
 
     // ---------- 项目管理视图 ----------
     function renderManageProjects() {
-        projectsRef.child(currentYear).once('value', snapshot => {
+        projectsRef.child(currentYear).once('value').then(snapshot => {
             const projects = snapshot.val() || [];
             let itemsHtml = '';
             projects.forEach(p => {
@@ -840,7 +861,7 @@
                 const name = document.getElementById('newProjectName').value.trim();
                 if (name) {
                     const newProject = {
-                        id: Date.now(), // 简单唯一ID
+                        id: Date.now(),
                         name: name,
                         lastUpdate: getLocalTimeString(),
                         steps: [
@@ -851,26 +872,30 @@
                             { name: '项目完成', owner: '待定' }
                         ]
                     };
-                    projectsRef.child(currentYear).once('value', snapshot => {
+                    projectsRef.child(currentYear).once('value').then(snapshot => {
                         let projects = snapshot.val() || [];
                         projects.push(newProject);
-                        projectsRef.child(currentYear).set(projects).then(() => {
-                            renderManageProjects();
-                        });
+                        return projectsRef.child(currentYear).set(projects);
+                    }).then(() => {
+                        renderManageProjects();
+                    }).catch(err => {
+                        alert('新增项目失败：' + err.message);
                     });
                 }
             });
             document.getElementById('logoutBtn')?.addEventListener('click', logout);
+        }).catch(err => {
+            app.innerHTML = `<div style="background:#fee2e2; padding:20px; border-radius:16px;">加载项目数据失败：${err.message}</div>`;
         });
     }
 
     // ---------- 用户管理视图 ----------
     function renderUserManage() {
-        usersRef.once('value', snapshot => {
+        usersRef.once('value').then(snapshot => {
             const users = snapshot.val() || [];
 
             let userItems = '';
-            users.forEach((u, index) => {
+            users.forEach((u) => {
                 userItems += `
                     <div class="user-item">
                         <div class="user-info">
@@ -914,21 +939,22 @@
             `;
             app.innerHTML = html;
 
-            // 角色修改事件
             document.querySelectorAll('.role-select').forEach(select => {
                 select.addEventListener('change', (e) => {
                     const username = e.target.dataset.username;
                     const newRole = e.target.value;
-                    usersRef.once('value', snapshot => {
+                    usersRef.once('value').then(snapshot => {
                         let users = snapshot.val() || [];
                         const user = users.find(u => u.username === username);
                         if (user) {
                             user.role = newRole;
-                            usersRef.set(users).then(() => {
-                                alert('用户权限已更新');
-                                renderUserManage();
-                            });
+                            return usersRef.set(users);
                         }
+                    }).then(() => {
+                        alert('用户权限已更新');
+                        renderUserManage();
+                    }).catch(err => {
+                        alert('更新失败：' + err.message);
                     });
                 });
             });
@@ -941,21 +967,25 @@
                     alert('用户名和密码不能为空');
                     return;
                 }
-                usersRef.once('value', snapshot => {
+                usersRef.once('value').then(snapshot => {
                     let users = snapshot.val() || [];
                     if (users.find(u => u.username === newUsername)) {
                         alert('用户名已存在');
-                        return;
+                        return Promise.reject('用户名已存在');
                     }
                     users.push({ username: newUsername, password: newPassword, role: newRole });
-                    usersRef.set(users).then(() => {
-                        alert('用户添加成功');
-                        renderUserManage();
-                    });
+                    return usersRef.set(users);
+                }).then(() => {
+                    alert('用户添加成功');
+                    renderUserManage();
+                }).catch(err => {
+                    if (err !== '用户名已存在') alert('添加失败：' + err.message);
                 });
             });
 
             document.getElementById('logoutBtn')?.addEventListener('click', logout);
+        }).catch(err => {
+            app.innerHTML = `<div style="background:#fee2e2; padding:20px; border-radius:16px;">加载用户数据失败：${err.message}</div>`;
         });
     }
 
@@ -973,13 +1003,13 @@
         render();
     };
     window.goBackToList = function() {
-        projectsRef.child(currentYear).off(); // 移除监听
+        projectsRef.child(currentYear).off();
         currentView = 'list';
         editingDetail = false;
         render();
     };
     window.editProjectName = function(id) {
-        projectsRef.child(currentYear).once('value', snapshot => {
+        projectsRef.child(currentYear).once('value').then(snapshot => {
             let projects = snapshot.val() || [];
             const project = projects.find(p => p.id === id);
             if (!project) return;
@@ -987,25 +1017,29 @@
             if (newName && newName.trim()) {
                 project.name = newName.trim();
                 project.lastUpdate = getLocalTimeString();
-                projectsRef.child(currentYear).set(projects).then(() => {
-                    renderManageProjects();
-                });
+                return projectsRef.child(currentYear).set(projects);
             }
+        }).then(() => {
+            renderManageProjects();
+        }).catch(err => {
+            alert('修改失败：' + err.message);
         });
     };
     window.deleteProject = function(id) {
         if (confirm('确定要删除该项目吗？')) {
-            projectsRef.child(currentYear).once('value', snapshot => {
+            projectsRef.child(currentYear).once('value').then(snapshot => {
                 let projects = snapshot.val() || [];
                 projects = projects.filter(p => p.id !== id);
-                projectsRef.child(currentYear).set(projects).then(() => {
-                    renderManageProjects();
-                });
+                return projectsRef.child(currentYear).set(projects);
+            }).then(() => {
+                renderManageProjects();
+            }).catch(err => {
+                alert('删除失败：' + err.message);
             });
         }
     };
     window.deleteUser = function(username) {
-        usersRef.once('value', snapshot => {
+        usersRef.once('value').then(snapshot => {
             let users = snapshot.val() || [];
             const userToDelete = users.find(u => u.username === username);
             if (!userToDelete) return;
@@ -1019,10 +1053,12 @@
             }
             if (confirm(`确定删除用户 ${username} 吗？`)) {
                 const newUsers = users.filter(u => u.username !== username);
-                usersRef.set(newUsers).then(() => {
-                    renderUserManage();
-                });
+                return usersRef.set(newUsers);
             }
+        }).then(() => {
+            renderUserManage();
+        }).catch(err => {
+            if (err) alert('删除失败：' + err.message);
         });
     };
 
@@ -1041,18 +1077,16 @@
 
     // 初始化默认数据（如果 Firebase 中还没有数据）
     function initializeDefaultData() {
-        // 检查用户表
-        usersRef.once('value', snapshot => {
+        usersRef.once('value').then(snapshot => {
             if (!snapshot.exists()) {
-                // 插入默认用户
-                usersRef.set([
+                return usersRef.set([
                     { username: 'admin', password: 'admin123', role: 'admin' },
                     { username: 'viewer', password: 'view123', role: 'viewer' }
                 ]);
             }
-        });
-        // 检查项目表
-        projectsRef.once('value', snapshot => {
+        }).catch(err => console.warn('初始化用户数据失败', err));
+
+        projectsRef.once('value').then(snapshot => {
             if (!snapshot.exists()) {
                 const defaultYearData = {
                     "2025": [
@@ -1096,15 +1130,13 @@
                         }
                     ]
                 };
-                projectsRef.set(defaultYearData);
+                return projectsRef.set(defaultYearData);
             }
-        });
+        }).catch(err => console.warn('初始化项目数据失败', err));
     }
 
-    // 初始化数据
+    // 启动初始化与渲染
     initializeDefaultData();
-
-    // 启动渲染
     render();
 </script>
 </body>
